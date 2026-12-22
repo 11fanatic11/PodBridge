@@ -1,0 +1,15 @@
+<Project>
+  <!-- Keep the builder's folder names out of released binaries. -->
+  <PropertyGroup>
+    <PathMap>$(MSBuildThisFileDirectory)=/src/</PathMap>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <Authors>Fanatic</Authors>
+    <Company>Fanatic</Company>
+    <Product>PodBridge</Product>
+    <Copyright>Copyright (c) 2026 Fanatic</Copyright>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,42 @@
+PodBridge Licence
+
+Copyright (c) 2026 Fanatic. All rights reserved.
+Contact: fanatic@fanaticdev.xyz
+Website: https://fanaticdev.xyz
+
+Built with Claude Sonnet 5.6.
+
+1. What you may do
+   You may, free of charge, download, install, build from the unmodified source, and
+   use PodBridge for any personal or commercial purpose. You may keep copies for your
+   own use or for use within your own organisation.
+
+2. What needs written permission first
+   Without prior written permission from the copyright holder you may not:
+   a. modify, adapt or translate PodBridge, or create works based on it; or
+   b. republish, redistribute, mirror, re-upload, sublicense or sell PodBridge or its
+      source code, whether changed or unchanged, alone or as part of something else.
+
+   Sharing a link to the official repository (https://github.com/11fanatic11/PodBridge)
+   is always fine. To ask for permission, email fanatic@fanaticdev.xyz.
+
+3. Notices
+   Keep this licence and the copyright notice with every copy.
+
+4. Ending
+   If you break these terms, your permission to use PodBridge ends.
+
+5. No warranty
+   PodBridge is provided "as is", without warranty of any kind, express or implied,
+   including fitness for a particular purpose and non-infringement. To the extent the
+   law allows, the copyright holder is not liable for any claim, damage or other
+   liability arising from PodBridge or its use.
+
+----------------------------------------------------------------------------------------
+
+Not covered by this licence
+
+- The installer includes the Microsoft .NET runtime, which is licensed by Microsoft
+  under the MIT licence: https://github.com/dotnet/runtime/blob/main/LICENSE.TXT
+- HomePod product pictures are downloaded from Apple while the app runs. They, and the
+  names Apple, HomePod and AirPlay, belong to Apple Inc.
