@@ -60,8 +60,8 @@ PodBridge plays whatever your PC is playing on one or more HomePods on your netw
 
 Using only Bass and Treble speakers leaves out the middle of the music, so keep at least one on All, Left or Right.
 
-Closing the window keeps PodBridge running in the system tray. To stop it, right-click the tray icon and choose
-**Quit**.
+Closing the window keeps PodBridge running in the system tray. To close it completely, press **Exit** at the top of
+the window, or right-click the tray icon and choose **Quit**.
 
 **Want to hear only the HomePods?** PodBridge copies the sound Windows is playing, so your PC's own speakers carry on.
 To silence them, install a virtual audio cable such as [VB-CABLE](https://vb-audio.com/Cable/), set Windows' output
@@ -74,6 +74,12 @@ has not been tested. Speakers that are not HomePods are not listed, and neither 
 
 PodBridge is an unofficial app, so a future HomePod update could stop it working.
 
+## Known issues
+
+- **Popping with *Oculus Virtual Audio Device*.** If Windows' sound output is set to this device, which the Oculus
+  (Meta Quest) software installs, the HomePods can make popping noises. Choose your headphones or speakers as the
+  Windows output instead. Check it again after using VR.
+
 ## Troubleshooting
 
 | Problem | What to try |
@@ -81,6 +87,7 @@ PodBridge is an unofficial app, so a future HomePod update could stop it working
 | No HomePods appear | Check they are powered, on the same network, and set to allow access without a password. Press the refresh button. |
 | "did not answer SETUP" | Windows Firewall is blocking PodBridge. Use **Allow in Firewall**. |
 | "refused pairing" | The HomePod's access setting is *Only People Sharing This Home*, or it has a password. |
+| Popping although **Details** shows nothing | See [Known issues](#known-issues). |
 | Crackling or dropouts | Open **Details** and look for re-sent packets. Move the router or HomePod, and use a wired connection for the PC. |
 
 The **Details** section shows a live log. **Copy** puts it on the clipboard so you can attach it to an

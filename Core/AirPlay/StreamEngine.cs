@@ -46,12 +46,16 @@ public sealed class StreamEngine : IAsyncDisposable
     private ushort _sequence = (ushort)Random.Shared.Next(65536);
     private float _peak;
     private bool _bassSplit;
+    private volatile int _worstDelayMs;
 
     /// <summary>Delay between capture and playback. Lower is snappier, higher survives Wi-Fi hiccups.</summary>
     public int LatencyMs { get => _latencyMs; set => _latencyMs = Math.Clamp(value, 40, 4000); }
 
     /// <summary>Recent peak level 0..1, for a meter.</summary>
     public float Peak => Volatile.Read(ref _peak);
+
+    /// <summary>The longest this PC went without servicing the stream since the last call.</summary>
+    public int TakeWorstDelayMs() => Interlocked.Exchange(ref _worstDelayMs, 0);
 
     public event Action<SpeakerInfo, string>? SpeakerLost;
 
@@ -62,6 +66,7 @@ public sealed class StreamEngine : IAsyncDisposable
         _timestamp = _startTimestamp;
         _startSeconds = MediaClock.Seconds;
         timeBeginPeriod(1);
+        RealTime.OptOutOfThrottling();
         _thread = new Thread(Run) { IsBackground = true, Priority = ThreadPriority.Highest, Name = "AirPlay pacer" };
         _thread.Start();
     }
@@ -146,11 +151,18 @@ public sealed class StreamEngine : IAsyncDisposable
         var alac = new byte[AlacEncoder.PacketBytes];
         double nextSync = 0;
         long sent = 0;
+        using var ticker = RealTime.Enter();
+        double lastPass = MediaClock.Seconds;
 
         while (_running)
         {
             double elapsed = MediaClock.Seconds - _startSeconds;
             long due = (long)(elapsed * SampleRate);
+
+            double pass = MediaClock.Seconds;
+            int late = (int)((pass - lastPass) * 1000);
+            if (late > _worstDelayMs) _worstDelayMs = late;
+            lastPass = pass;
 
             // After a stall (sleep, debugger) jump ahead instead of bursting stale audio.
             if (due - sent > SampleRate)
@@ -202,7 +214,7 @@ public sealed class StreamEngine : IAsyncDisposable
                 nextSync = elapsed + 1.0;
             }
 
-            Thread.Sleep(2);
+            ticker.Wait();
         }
     }
 

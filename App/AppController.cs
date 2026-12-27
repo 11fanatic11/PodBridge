@@ -28,6 +28,7 @@ public sealed class AppController : Observable
     private readonly DispatcherTimer _healthTimer;
     private StreamEngine? _engine;
     private SwitchSource? _source;
+    private LoopbackCapture? _capture;
     private string _status = "Looking for HomePods…";
     private string _emptyText = "Looking for HomePods…";
     private bool _firewallProblem;
@@ -45,7 +46,7 @@ public sealed class AppController : Observable
         _volumeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
         _volumeTimer.Tick += (_, _) => FlushVolumes();
         _healthTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
-        _healthTimer.Tick += (_, _) => ReportResends();
+        _healthTimer.Tick += (_, _) => ReportHealth();
     }
 
     public AppSettings Settings => _settings;
@@ -262,7 +263,7 @@ public sealed class AppController : Observable
     private StreamEngine EnsureEngine()
     {
         if (_engine != null) return _engine;
-        var capture = new LoopbackCapture(_settings.CaptureDevice, Log);
+        var capture = _capture = new LoopbackCapture(_settings.CaptureDevice, Log);
         _source = new SwitchSource(capture);
         var engine = new StreamEngine(_source, Log) { LatencyMs = LatencyMs };
         engine.SpeakerLost += (speaker, why) => _ui.BeginInvoke(() =>
@@ -345,10 +346,16 @@ public sealed class AppController : Observable
             });
     }
 
-    /// <summary>With the delay this short, lost packets are the first sign of a weak network.</summary>
-    private void ReportResends()
+    /// <summary>Notes anything that could be heard as a pop or gap, so the Details log can explain it.</summary>
+    private void ReportHealth()
     {
         if (_engine == null) return;
+
+        if (_capture?.TakeDropouts() is (> 0 and var dropouts, var reserve))
+            Log($"audio from Windows arrived late {dropouts} time(s); now holding {reserve} ms in reserve");
+        int late = _engine.TakeWorstDelayMs();
+        if (late > 30) Log($"this PC was {late} ms late sending audio");
+
         foreach (var vm in Speakers.Where(s => s.State == LinkState.Playing))
         {
             int total = _engine.Statistics(vm.Id).Retransmits;

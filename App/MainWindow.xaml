@@ -27,16 +27,19 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <Image x:Name="Logo" Width="40" Height="40" Margin="0,0,12,0"/>
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <TextBlock Text="PodBridge" FontSize="21" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
                 <TextBlock Text="{Binding Status}" Foreground="{DynamicResource Muted}" FontSize="12"/>
             </StackPanel>
-            <Button x:Name="ThemeButton" Grid.Column="2" Width="36" Height="36" Padding="0" Margin="0,0,8,0" Click="OnTheme">
+            <Button Grid.Column="2" Height="36" Padding="14,0" Margin="0,0,8,0" Click="OnExit"
+                    ToolTip="Stop playing and close PodBridge" Content="Exit"/>
+            <Button x:Name="ThemeButton" Grid.Column="3" Width="36" Height="36" Padding="0" Margin="0,0,8,0" Click="OnTheme">
                 <TextBlock x:Name="ThemeGlyph" Text="&#xE706;" FontFamily="{StaticResource Icons}" FontSize="15"/>
             </Button>
-            <Button Grid.Column="3" Width="36" Height="36" Padding="0" Click="OnRescan" ToolTip="Look for HomePods again"
+            <Button Grid.Column="4" Width="36" Height="36" Padding="0" Click="OnRescan" ToolTip="Look for HomePods again"
                     AutomationProperties.Name="Rescan">
                 <TextBlock Text="&#xE72C;" FontFamily="{StaticResource Icons}" FontSize="14"/>
             </Button>

@@ -15,6 +15,7 @@ public sealed class LoopbackCapture : IAudioSource
     private readonly Action<string> _log;
     private readonly Thread _thread;
     private volatile bool _running = true;
+    private RealTime.Ticker? _ticker;
 
     public LoopbackCapture(string? deviceId = null, Action<string>? log = null)
     {
@@ -28,6 +29,9 @@ public sealed class LoopbackCapture : IAudioSource
     public long FramesCaptured { get; private set; }
 
     public void Read(short[] stereo) => _buffer.Read(stereo);
+
+    /// <summary>Times the audio ran out mid-sound since the last call, and how much is now held in reserve.</summary>
+    public (int Dropouts, int ReserveMs) TakeDropouts() => (_buffer.TakeDropouts(), _buffer.ReserveMs);
 
     public static List<OutputDevice> Devices()
     {
@@ -68,6 +72,8 @@ public sealed class LoopbackCapture : IAudioSource
 
     private void Run()
     {
+        using var ticker = RealTime.Enter();
+        _ticker = ticker;
         string? lastError = null;
         while (_running)
         {
@@ -148,7 +154,7 @@ public sealed class LoopbackCapture : IAudioSource
                     var current = DefaultId(enumerator);
                     if (current != null && current != openedId) return;   // reopen on the new default
                 }
-                Thread.Sleep(2);
+                _ticker!.Wait();
             }
             client.Stop();
         }

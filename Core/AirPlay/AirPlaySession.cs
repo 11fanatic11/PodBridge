@@ -469,7 +469,10 @@ public sealed class AirPlaySession : IAsyncDisposable
                 throw new AirPlayException($"Connection to {Speaker.Name} failed during {method}: {e.Message}", e);
             }
 
-            if (method != "POST" || uri != "/feedback") Log($"{method} {(uri.StartsWith('/') ? uri : "")} -> {reply.StartLine}");
+            // Keep-alives and successful volume changes would bury everything else in the log.
+            bool routine = (method == "POST" && uri == "/feedback")
+                           || (method == "SET_PARAMETER" && reply.StartLine.Contains(" 200"));
+            if (!routine) Log($"{method} {(uri.StartsWith('/') ? uri : "")} -> {reply.StartLine}");
             if (requireOk && Status(reply) != 200)
                 throw new AirPlayException($"{Speaker.Name} rejected {method}: {reply.StartLine}");
             return reply;

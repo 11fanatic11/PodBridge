@@ -85,7 +85,7 @@ public partial class MainWindow : Window
         return menu;
     }
 
-    private void ShowWindow()
+    internal void ShowWindow()
     {
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
@@ -111,9 +111,13 @@ public partial class MainWindow : Window
         base.OnClosing(e);
     }
 
+    private async void OnExit(object sender, RoutedEventArgs e) => await QuitAsync();
+
     private async Task QuitAsync()
     {
+        if (_quitting) return;
         _quitting = true;
+        Hide();                     // disconnecting the HomePods can take a moment
         _meter.Stop();
         _tray.Visible = false;
         await _controller.ShutdownAsync();
