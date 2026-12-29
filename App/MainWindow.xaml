@@ -180,6 +180,7 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="62"/>
@@ -192,12 +193,22 @@
                           DisplayMemberPath="Name" SelectionChanged="OnSourceChanged" DropDownOpened="OnSourceOpened"
                           AutomationProperties.Name="Source"/>
 
-                <TextBlock Grid.Row="1" Text="Level" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,12,0,0"/>
-                <ProgressBar x:Name="Meter" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="1" Margin="0,12,0,0"/>
-                <Button Grid.Row="1" Grid.Column="2" Content="Play test chime" Padding="12,5" Margin="14,12,0,0"
+                <!-- Only for inputs, which are often quieter than the PC's own sound -->
+                <TextBlock Grid.Row="1" Text="Boost" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,12,0,0"
+                           Visibility="{Binding InputSelected, Converter={StaticResource Visible}}"/>
+                <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="24" SmallChange="1" LargeChange="3"
+                        TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding InputBoost}" Margin="0,12,0,0"
+                        VerticalAlignment="Center" AutomationProperties.Name="Input boost"
+                        Visibility="{Binding InputSelected, Converter={StaticResource Visible}}"/>
+                <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding InputBoostText}" TextAlignment="Right" Margin="14,12,0,0"
+                           VerticalAlignment="Center" Visibility="{Binding InputSelected, Converter={StaticResource Visible}}"/>
+
+                <TextBlock Grid.Row="2" Text="Level" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,12,0,0"/>
+                <ProgressBar x:Name="Meter" Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="1" Margin="0,12,0,0"/>
+                <Button Grid.Row="2" Grid.Column="2" Content="Play test chime" Padding="12,5" Margin="14,12,0,0"
                         IsEnabled="{Binding CanChime}" Click="OnChime"/>
 
-                <StackPanel Grid.Row="2" Grid.ColumnSpan="3" Margin="0,14,0,0">
+                <StackPanel Grid.Row="3" Grid.ColumnSpan="3" Margin="0,14,0,0">
                     <CheckBox x:Name="StartWithWindows" Content="Start PodBridge when I sign in to Windows" Click="OnStartupOptions"/>
                     <CheckBox x:Name="StartMinimized" Content="Start hidden in the tray" Margin="0,8,0,0" Click="OnStartupOptions"/>
                 </StackPanel>

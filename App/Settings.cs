@@ -31,6 +31,9 @@ public sealed class AppSettings
 {
     public int MasterVolume { get; set; } = 50;
     public string? CaptureDevice { get; set; }
+
+    /// <summary>Extra level in dB for an input source such as a line-in jack.</summary>
+    public int InputBoost { get; set; }
     public bool StartMinimized { get; set; }
     public bool StartWithWindows { get; set; }
     public bool LightTheme { get; set; }

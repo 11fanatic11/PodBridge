@@ -11,7 +11,10 @@ using PodBridge.Core.Audio;
 
 namespace PodBridge.App;
 
-public sealed record DeviceChoice(string? Id, string Name);
+public sealed record DeviceChoice(string? Id, string Name, bool IsInput = false)
+{
+    public override string ToString() => Name;          // what screen readers announce
+}
 
 /// <summary>All application logic. Lives on the UI thread; network work is pushed to the thread pool.</summary>
 public sealed class AppController : Observable
@@ -85,6 +88,31 @@ public sealed class AppController : Observable
 
     public string? CaptureDevice => _settings.CaptureDevice;
 
+    /// <summary>True when the source is an input (a jack or microphone) rather than the PC's own sound.</summary>
+    public bool InputSelected => Devices.Any(d => d.IsInput && d.Id == _settings.CaptureDevice);
+
+    public const int MaxInputBoost = 24;
+
+    public int InputBoost
+    {
+        get => _settings.InputBoost;
+        set
+        {
+            _settings.InputBoost = Math.Clamp(value, 0, MaxInputBoost);
+            ApplyBoost();
+            Raise();
+            Raise(nameof(InputBoostText));
+            ScheduleSave();
+        }
+    }
+
+    public string InputBoostText => $"+{_settings.InputBoost} dB";
+
+    private void ApplyBoost()
+    {
+        if (_capture != null) _capture.Gain = InputSelected ? (float)Math.Pow(10, _settings.InputBoost / 20.0) : 1;
+    }
+
     public void Log(string message)
     {
         if (!_ui.CheckAccess())
@@ -99,6 +127,7 @@ public sealed class AppController : Observable
     {
         Devices.Add(new DeviceChoice(null, "Default output (follows Windows)"));
         RefreshDevices();
+        Raise(nameof(InputSelected));
         Speakers.CollectionChanged += (_, _) => Raise(nameof(HasSpeakers));
         _healthTimer.Start();
         _ = DiscoveryLoop();
@@ -114,7 +143,8 @@ public sealed class AppController : Observable
             for (int i = Devices.Count - 1; i >= 1; i--)
                 if (devices.All(d => d.Id != Devices[i].Id)) Devices.RemoveAt(i);
             foreach (var device in devices)
-                if (Devices.All(d => d.Id != device.Id)) Devices.Add(new DeviceChoice(device.Id, device.Name));
+                if (Devices.All(d => d.Id != device.Id))
+                    Devices.Add(new DeviceChoice(device.Id, device.IsInput ? $"Input: {device.Name}" : device.Name, device.IsInput));
         }
         catch (Exception e)
         {
@@ -264,6 +294,7 @@ public sealed class AppController : Observable
     {
         if (_engine != null) return _engine;
         var capture = _capture = new LoopbackCapture(_settings.CaptureDevice, Log);
+        ApplyBoost();
         _source = new SwitchSource(capture);
         var engine = new StreamEngine(_source, Log) { LatencyMs = LatencyMs };
         engine.SpeakerLost += (speaker, why) => _ui.BeginInvoke(() =>
@@ -383,6 +414,7 @@ public sealed class AppController : Observable
         if (_settings.CaptureDevice == id) return;
         _settings.CaptureDevice = id;
         ScheduleSave();
+        Raise(nameof(InputSelected));
         if (_engine == null) return;
 
         var engine = _engine;

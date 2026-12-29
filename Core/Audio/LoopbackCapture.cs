@@ -2,11 +2,12 @@ using System.Runtime.InteropServices;
 
 namespace PodBridge.Core.Audio;
 
-public sealed record OutputDevice(string Id, string Name);
+public sealed record CaptureSource(string Id, string Name, bool IsInput);
 
 /// <summary>
-/// Captures whatever Windows is playing on an output device (WASAPI loopback), converted by
-/// Windows to 44.1 kHz stereo. With no device id it follows the current default output.
+/// Captures from a Windows audio device, converted by Windows to 44.1 kHz stereo: either whatever is
+/// playing on an output (WASAPI loopback) or what is coming into an input, such as a line-in jack.
+/// With no device id it follows the current default output.
 /// </summary>
 public sealed class LoopbackCapture : IAudioSource
 {
@@ -16,6 +17,11 @@ public sealed class LoopbackCapture : IAudioSource
     private readonly Thread _thread;
     private volatile bool _running = true;
     private RealTime.Ticker? _ticker;
+    private bool _noRaw;
+    private volatile float _gain = 1;
+
+    /// <summary>Multiplies the captured sound, for quiet inputs. 1 leaves it as it is.</summary>
+    public float Gain { get => _gain; set => _gain = value; }
 
     public LoopbackCapture(string? deviceId = null, Action<string>? log = null)
     {
@@ -33,22 +39,46 @@ public sealed class LoopbackCapture : IAudioSource
     /// <summary>Times the audio ran out mid-sound since the last call, and how much is now held in reserve.</summary>
     public (int Dropouts, int ReserveMs) TakeDropouts() => (_buffer.TakeDropouts(), _buffer.ReserveMs);
 
-    public static List<OutputDevice> Devices()
+    /// <summary>Every active output, then every active input.</summary>
+    public static List<CaptureSource> Devices()
     {
-        var result = new List<OutputDevice>();
+        var result = new List<CaptureSource>();
         var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
-        Check(enumerator.EnumAudioEndpoints(0, 1, out var collection));
-        Check(collection.GetCount(out int count));
-        for (int i = 0; i < count; i++)
+        foreach (int flow in new[] { Render, Recording })
         {
-            Check(collection.Item(i, out var device));
-            Check(device.GetId(out var id));
-            result.Add(new OutputDevice(id, FriendlyName(device)));
-            Marshal.ReleaseComObject(device);
+            Check(enumerator.EnumAudioEndpoints(flow, 1 /* active */, out var collection));
+            Check(collection.GetCount(out int count));
+            for (int i = 0; i < count; i++)
+            {
+                Check(collection.Item(i, out var device));
+                Check(device.GetId(out var id));
+                result.Add(new CaptureSource(id, FriendlyName(device), flow == Recording));
+                Marshal.ReleaseComObject(device);
+            }
+            Marshal.ReleaseComObject(collection);
         }
-        Marshal.ReleaseComObject(collection);
         Marshal.ReleaseComObject(enumerator);
         return result;
+    }
+
+    private const int Render = 0;
+    private const int Recording = 1;
+
+    private static bool IsInput(IMMDevice device)
+    {
+        Check(((IMMEndpoint)device).GetDataFlow(out int flow));
+        return flow == Recording;
+    }
+
+    /// <summary>
+    /// Asks for an input's sound as it arrives, without the noise suppression and level changes Windows
+    /// applies for voice. Not every driver offers this; returns false and changes nothing if so.
+    /// </summary>
+    private static bool TryRequestRaw(IAudioClient client)
+    {
+        if (client is not IAudioClient2 client2) return false;
+        var properties = new ClientProperties { Size = Marshal.SizeOf<ClientProperties>(), Options = 1 /* RAW */ };
+        return client2.SetClientProperties(ref properties) >= 0;
     }
 
     private static string FriendlyName(IMMDevice device)
@@ -82,7 +112,7 @@ public sealed class LoopbackCapture : IAudioSource
                 Capture();
                 lastError = null;
             }
-            catch (Exception e) when (e is COMException or InvalidCastException)
+            catch (Exception e) when (e is COMException or InvalidCastException or UnauthorizedAccessException or ArgumentException)
             {
                 if (e.Message != lastError) _log($"audio capture: {e.Message} (retrying)");
                 lastError = e.Message;
@@ -107,10 +137,12 @@ public sealed class LoopbackCapture : IAudioSource
             if (_deviceId == null) Check(enumerator.GetDefaultAudioEndpoint(0, 0, out device));
             else Check(enumerator.GetDevice(_deviceId, out device));
             Check(device.GetId(out var openedId));
+            bool input = IsInput(device);
 
             var clientId = typeof(IAudioClient).GUID;
             Check(device.Activate(ref clientId, 23, IntPtr.Zero, out var activated));
             client = (IAudioClient)activated;
+            bool raw = input && !_noRaw && TryRequestRaw(client);
 
             var wave = new WaveFormat
             {
@@ -123,13 +155,20 @@ public sealed class LoopbackCapture : IAudioSource
             };
             format = Marshal.AllocHGlobal(Marshal.SizeOf<WaveFormat>());
             Marshal.StructureToPtr(wave, format, false);
-            Check(client.Initialize(0, Loopback | AutoConvert | DefaultQualitySrc, 2_000_000, 0, format, IntPtr.Zero));
+            int flags0 = AutoConvert | DefaultQualitySrc | (input ? 0 : Loopback);
+            int initialized = client.Initialize(0, flags0, 2_000_000, 0, format, IntPtr.Zero);
+            if (initialized < 0 && raw)
+            {
+                _noRaw = true;            // this driver will not convert raw audio; reopen with processing
+                return;
+            }
+            Check(initialized);
 
             var captureId = typeof(IAudioCaptureClient).GUID;
             Check(client.GetService(ref captureId, out var service));
             capture = (IAudioCaptureClient)service;
             Check(client.Start());
-            _log($"capturing \"{FriendlyName(device)}\"");
+            _log($"capturing {(input ? "input" : "output")} \"{FriendlyName(device)}\"{(raw ? " (unprocessed)" : "")}");
 
             var samples = new float[44100];
             long nextDeviceCheck = Environment.TickCount64 + 1000;
@@ -143,6 +182,9 @@ public sealed class LoopbackCapture : IAudioSource
                     if ((flags & 2) != 0) Array.Clear(samples, 0, count);
                     else Marshal.Copy(data, samples, 0, count);
                     Check(capture.ReleaseBuffer(frames));
+                    float gain = _gain;
+                    if (gain != 1)
+                        for (int i = 0; i < count; i++) samples[i] *= gain;
                     _buffer.Write(samples.AsSpan(0, count));
                     FramesCaptured += frames;
                     Check(capture.GetNextPacketSize(out pending));
@@ -260,6 +302,41 @@ public sealed class LoopbackCapture : IAudioSource
         [PreserveSig] int Reset();
         [PreserveSig] int SetEventHandle(IntPtr handle);
         [PreserveSig] int GetService(ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object service);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ClientProperties
+    {
+        public int Size;
+        public int IsOffload;
+        public int Category;
+        public int Options;
+    }
+
+    /// <summary>IAudioClient2: the IAudioClient methods have to be listed first to keep the order.</summary>
+    [ComImport, Guid("726778CD-F60A-4EDA-82DE-E47610CD78AA"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioClient2
+    {
+        [PreserveSig] int Initialize(int shareMode, int flags, long bufferDuration, long periodicity, IntPtr format, IntPtr session);
+        [PreserveSig] int GetBufferSize(out int frames);
+        [PreserveSig] int GetStreamLatency(out long latency);
+        [PreserveSig] int GetCurrentPadding(out int frames);
+        [PreserveSig] int IsFormatSupported(int shareMode, IntPtr format, out IntPtr closest);
+        [PreserveSig] int GetMixFormat(out IntPtr format);
+        [PreserveSig] int GetDevicePeriod(out long defaultPeriod, out long minimumPeriod);
+        [PreserveSig] int Start();
+        [PreserveSig] int Stop();
+        [PreserveSig] int Reset();
+        [PreserveSig] int SetEventHandle(IntPtr handle);
+        [PreserveSig] int GetService(ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object service);
+        [PreserveSig] int IsOffloadCapable(int category, out int capable);
+        [PreserveSig] int SetClientProperties(ref ClientProperties properties);
+    }
+
+    [ComImport, Guid("1BE09788-6894-4089-8586-9A2A6C265AC5"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMMEndpoint
+    {
+        [PreserveSig] int GetDataFlow(out int dataFlow);
     }
 
     [ComImport, Guid("C8ADBD64-E71E-48A0-A4DE-185C395CD317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

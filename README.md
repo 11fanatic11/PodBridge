@@ -21,6 +21,7 @@ PodBridge plays whatever your PC is playing on one or more HomePods on your netw
 - **Several HomePods at once**, kept in time with each other.
 - **Choose what each one plays:** the full mix, left, right, bass or treble. Two HomePods make a stereo pair, and a
   Bass speaker takes the low end off the others, like a subwoofer.
+- **Play a console or another device** through your PC's line-in or microphone jack.
 - **One volume for everything**, plus a slider for each HomePod.
 - **Short delay:** 50 ms of buffering, plus whatever the HomePod itself adds.
 - **Reconnects by itself** to the HomePods you left switched on, and can start with Windows.
@@ -56,12 +57,17 @@ PodBridge plays whatever your PC is playing on one or more HomePods on your netw
 | **Treble** | Only the highs, above about 2 kHz |
 | Sun / moon button | Switch between dark and light |
 | Right-click a picture | Change its colour, if PodBridge guessed wrong |
-| **Source** | Which of your PC's outputs to copy |
+| **Source** | What to play: one of your PC's outputs, or an input such as a line-in jack |
+| **Boost** | Shown for inputs only: turns up a quiet one |
 
 Using only Bass and Treble speakers leaves out the middle of the music, so keep at least one on All, Left or Right.
 
 Closing the window keeps PodBridge running in the system tray. To close it completely, press **Exit** at the top of
 the window, or right-click the tray icon and choose **Quit**.
+
+**Playing a console or another device.** Run a cable from its headphone or line output into your PC's line-in (or
+microphone) jack, then choose that jack, listed as *Input: …*, as the **Source**. HomePods then play that device instead
+of the PC's sound, slightly behind the picture. A line-in jack gives stereo; a microphone jack may only give mono.
 
 **Want to hear only the HomePods?** PodBridge copies the sound Windows is playing, so your PC's own speakers carry on.
 To silence them, install a virtual audio cable such as [VB-CABLE](https://vb-audio.com/Cable/), set Windows' output

@@ -23,7 +23,7 @@ for (int i = 1; i < args.Length; i++)
 
 if (command == "devices")
 {
-    foreach (var device in LoopbackCapture.Devices()) Console.WriteLine(device.Name);
+    foreach (var device in LoopbackCapture.Devices()) Console.WriteLine($"{(device.IsInput ? "input " : "output")}  {device.Name}");
     return 0;
 }
 
